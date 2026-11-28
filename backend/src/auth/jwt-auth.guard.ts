@@ -5,12 +5,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { AuthUser } from '../common/types/auth-user';
 
 type AuthenticatedRequest = {
   headers: {
     authorization?: string;
   };
-  user?: unknown;
+  user?: AuthUser;
 };
 
 @Injectable()
@@ -29,7 +30,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      request.user = await this.jwtService.verifyAsync(token);
+      request.user = await this.jwtService.verifyAsync<AuthUser>(token);
       return true;
     } catch {
       throw new UnauthorizedException('El token no es válido o ha expirado');
