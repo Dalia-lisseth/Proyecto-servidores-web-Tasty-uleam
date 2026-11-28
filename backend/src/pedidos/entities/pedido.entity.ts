@@ -1,4 +1,4 @@
-import {
+﻿import {
   Column,
   Entity,
   JoinColumn,
@@ -34,7 +34,7 @@ export class Pedido {
   @Column('decimal', { precision: 10, scale: 2, default: 0 })
   total: number;
 
-  @Column({ default: 'pendiente' })
+  @Column({ type: 'varchar', default: 'pendiente' })
   estado: EstadoPedido;
 
   @ManyToOne(() => Usuario, { eager: true, onDelete: 'CASCADE' })

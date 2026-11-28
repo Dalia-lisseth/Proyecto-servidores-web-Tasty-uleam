@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Rol } from '../../common/enums/rol.enum';
 
 @Entity('usuarios')
 export class Usuario {
@@ -31,4 +32,7 @@ export class Usuario {
 
   @Column({ default: true })
   activo: boolean;
+
+  @Column({ type: 'varchar', default: Rol.CLIENTE })
+  rol: Rol;
 }

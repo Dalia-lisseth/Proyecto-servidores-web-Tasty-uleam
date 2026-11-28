@@ -1,4 +1,4 @@
-import {
+﻿import {
   Column,
   Entity,
   JoinColumn,
@@ -32,7 +32,7 @@ export class Reserva {
   @Column()
   sede: string;
 
-  @Column({ default: 'pendiente' })
+  @Column({ type: 'varchar', default: 'pendiente' })
   estado: EstadoReserva;
 
   @ManyToOne(() => Usuario, {
