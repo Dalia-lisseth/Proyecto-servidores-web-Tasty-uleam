@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { Repository } from 'typeorm';
+import { Rol } from '../common/enums/rol.enum';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { LoginUsuarioDto } from './dto/login-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
@@ -42,6 +43,8 @@ export class UsuariosService {
       ...datosUsuario,
       email,
       password: await bcrypt.hash(password, 10),
+      // El registro público siempre crea clientes; los admins se siembran aparte
+      rol: Rol.CLIENTE,
     });
 
     return this.toPublic(await this.usuariosRepository.save(usuario));
@@ -76,6 +79,7 @@ export class UsuariosService {
       access_token: await this.jwtService.signAsync({
         sub: usuario.id,
         email: usuario.email,
+        rol: usuario.rol,
       }),
       usuario: this.toPublic(usuario),
     };

@@ -1,6 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Rol } from '../common/enums/rol.enum';
+import type { AuthUser } from '../common/types/auth-user';
+import { assertDuenioOAdmin } from '../common/utils/ownership';
 import { Usuario } from '../usuarios/entities/usuario.entity';
 import { CreateReservaDto } from './dto/create-reserva.dto';
 import { UpdateReservaDto } from './dto/update-reserva.dto';
@@ -45,12 +52,26 @@ export class ReservasService {
     return this.reservasRepository.find({ order: { id: 'ASC' } });
   }
 
-  async findOne(id: number): Promise<Reserva> {
+  async findMias(actor: AuthUser): Promise<Reserva[]> {
+    return this.reservasRepository.find({
+      where: { usuarioId: actor.sub },
+      order: { id: 'ASC' },
+    });
+  }
+
+  async findOne(id: number, actor: AuthUser): Promise<Reserva> {
     const reserva = await this.reservasRepository.findOneBy({ id });
 
     if (!reserva) {
       throw new NotFoundException('Reserva no encontrada');
     }
+
+    // Una reserva anónima (usuarioId null) solo la gestiona un admin
+    assertDuenioOAdmin(
+      reserva.usuarioId,
+      actor,
+      'Solo puedes consultar tus propias reservas',
+    );
 
     return reserva;
   }
@@ -58,9 +79,26 @@ export class ReservasService {
   async update(
     id: number,
     updateReservaDto: UpdateReservaDto,
+    actor: AuthUser,
   ): Promise<Reserva> {
-    const reserva = await this.findOne(id);
+    const reserva = await this.findOne(id, actor);
     const { usuarioId, ...datosReserva } = updateReservaDto;
+
+    if (actor.rol !== Rol.ADMIN) {
+      if (usuarioId !== undefined && usuarioId !== actor.sub) {
+        throw new ForbiddenException(
+          'No puedes reasignar la reserva a otro usuario',
+        );
+      }
+      if (
+        datosReserva.estado !== undefined &&
+        datosReserva.estado !== 'cancelada'
+      ) {
+        throw new ForbiddenException(
+          'Un cliente solo puede cambiar el estado a "cancelada"',
+        );
+      }
+    }
 
     if (usuarioId !== undefined) {
       const usuario = await this.usuariosRepository.findOneBy({
@@ -80,8 +118,8 @@ export class ReservasService {
     return this.reservasRepository.save(reserva);
   }
 
-  async remove(id: number): Promise<void> {
-    const reserva = await this.findOne(id);
+  async remove(id: number, actor: AuthUser): Promise<void> {
+    const reserva = await this.findOne(id, actor);
 
     await this.reservasRepository.remove(reserva);
   }
