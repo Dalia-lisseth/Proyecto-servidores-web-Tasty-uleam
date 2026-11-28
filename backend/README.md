@@ -195,6 +195,25 @@ La aplicación activa `ValidationPipe` global con:
 
 Los servicios devuelven `404 Not Found` cuando no encuentran un registro y `400 Bad Request` ante datos inválidos. El correo duplicado de usuario devuelve `409 Conflict`.
 
+### Formato estándar de errores (Etapa 3)
+
+Un filtro global (`src/common/filters/all-exceptions.filter.ts`) da el mismo formato a todos los errores:
+
+```json
+{
+  "statusCode": 403,
+  "error": "Forbidden",
+  "message": "No tienes permisos para realizar esta operación",
+  "path": "/menu",
+  "timestamp": "2026-11-22T15:04:05.000Z"
+}
+```
+
+- `message` es un arreglo cuando falla la validación de DTOs.
+- Los errores esperados (`HttpException`, validación, guards) conservan su código HTTP.
+- Una violación de unicidad de PostgreSQL (`23505`) se responde como `409`.
+- Un error de programación se responde como `500` con un mensaje genérico, pero **se registra con su stack completo** en el log del servidor; el filtro no oculta fallos.
+
 ## Autenticación JWT
 
 El inicio de sesión valida la contraseña con `bcryptjs` y devuelve un token JWT con una vigencia de un día. Para las rutas protegidas se debe enviar:
@@ -203,7 +222,47 @@ El inicio de sesión valida la contraseña con `bcryptjs` y devuelve un token JW
 Authorization: Bearer <access_token>
 ```
 
-Actualmente el guard JWT protege la creación, actualización y eliminación de pedidos. Las consultas de pedidos (`GET`) y todos los endpoints de menú, usuarios y reservas permanecen públicos.
+El payload del token es `{ sub, email, rol }`. Los tokens emitidos antes de la Etapa 3 no traen `rol`, por lo que hay que volver a iniciar sesión.
+
+## Autorización por roles (Etapa 3)
+
+Hay dos roles: `admin` y `cliente`. Cada operación sensible lo declara con `@Roles(...)` y lo hace cumplir `RolesGuard`, siempre después de `JwtAuthGuard`:
+
+```ts
+@Post()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Rol.ADMIN)
+create(...) {}
+```
+
+- El registro público (`POST /usuarios`) **siempre crea clientes**; el DTO no acepta `rol`.
+- El administrador se crea con `npm run seed:admin` (usa `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env`).
+- **Recursos propios:** un cliente solo ve, modifica o elimina sus propios pedidos, reservas y su propia cuenta. El admin opera sobre todos.
+- **Reglas de negocio:** un cliente solo crea pedidos a su nombre y siempre en estado `pendiente`; solo puede modificar/eliminar pedidos `pendiente`; solo puede cambiar el estado a `cancelado` (pedido) o `cancelada` (reserva).
+
+### Matriz de roles
+
+| Recurso | Operación | Público | Cliente | Admin |
+| --- | --- | :-: | :-: | :-: |
+| Usuarios | `POST /usuarios`, `POST /usuarios/login` | ✅ | ✅ | ✅ |
+| Usuarios | `GET /usuarios` | ❌ | ❌ | ✅ |
+| Usuarios | `GET`, `PATCH`, `DELETE /usuarios/:id` | ❌ | Solo la propia | ✅ |
+| Menú | `GET /menu`, `GET /menu/:id` | ✅ | ✅ | ✅ |
+| Menú | `POST`, `PATCH`, `DELETE /menu` | ❌ | ❌ | ✅ |
+| Pedidos | `POST /pedidos` | ❌ | A su nombre | ✅ |
+| Pedidos | `GET /pedidos` | ❌ | ❌ | ✅ |
+| Pedidos | `GET /pedidos/mios` | ❌ | ✅ | ✅ |
+| Pedidos | `GET`, `PATCH`, `DELETE /pedidos/:id` | ❌ | Solo propios (con reglas de estado) | ✅ |
+| Reservas | `POST /reservas` | ✅ | ✅ | ✅ |
+| Reservas | `GET /reservas` | ❌ | ❌ | ✅ |
+| Reservas | `GET /reservas/mias` | ❌ | ✅ | ✅ |
+| Reservas | `GET`, `PATCH`, `DELETE /reservas/:id` | ❌ | Solo propias (las anónimas, solo admin) | ✅ |
+
+Respuestas: `401` sin token o con token inválido; `403` con token válido pero sin permiso o sobre un recurso ajeno.
+
+## Documentación Swagger (Etapa 3)
+
+Con la API en ejecución, la documentación OpenAPI está en **`http://localhost:3000/docs`** (título, versión 3.0.0, DTOs, parámetros de consulta, respuestas y ejemplos). Para probar rutas protegidas: ejecutar `POST /usuarios/login`, copiar el `access_token` y pulsarlo en **Authorize**.
 
 ## Endpoints de menú
 
@@ -288,10 +347,10 @@ Content-Type: application/json
 | --- | --- | --- |
 | POST | `/usuarios` | Registra un usuario |
 | POST | `/usuarios/login` | Valida email y contraseña; devuelve un token JWT |
-| GET | `/usuarios` | Lista usuarios |
-| GET | `/usuarios/:id` | Consulta un usuario |
-| PATCH | `/usuarios/:id` | Actualiza parcialmente un usuario |
-| DELETE | `/usuarios/:id` | Elimina un usuario |
+| GET | `/usuarios` | Lista usuarios (solo admin) |
+| GET | `/usuarios/:id` | Consulta un usuario (admin o la propia cuenta) |
+| PATCH | `/usuarios/:id` | Actualiza parcialmente un usuario (admin o la propia cuenta) |
+| DELETE | `/usuarios/:id` | Elimina un usuario (admin o la propia cuenta) |
 
 Las contraseñas se almacenan con `bcryptjs` y no se incluyen en las respuestas.
 
@@ -315,11 +374,12 @@ La respuesta incluye `access_token` y los datos públicos del usuario.
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/pedidos` | Crea un pedido (requiere JWT y calcula el total según los productos incluidos) |
-| GET | `/pedidos` | Lista todos los pedidos |
-| GET | `/pedidos/:id` | Consulta un pedido |
-| PATCH | `/pedidos/:id` | Actualiza parcialmente un pedido (requiere JWT) |
-| DELETE | `/pedidos/:id` | Elimina un pedido (requiere JWT) |
+| POST | `/pedidos` | Crea un pedido (JWT; calcula el total según los productos incluidos) |
+| GET | `/pedidos` | Lista todos los pedidos (solo admin) |
+| GET | `/pedidos/mios` | Lista los pedidos del usuario autenticado |
+| GET | `/pedidos/:id` | Consulta un pedido (admin o su dueño) |
+| PATCH | `/pedidos/:id` | Actualiza parcialmente un pedido (admin o su dueño) |
+| DELETE | `/pedidos/:id` | Elimina un pedido (admin o su dueño) |
 
 El campo `total` se calcula automáticamente sumando el precio de los `itemIds` enviados; no se envía manualmente. El `estado` por defecto es `pendiente` y admite: `pendiente`, `en preparacion`, `listo`, `entregado`, `cancelado`.
 
@@ -342,11 +402,12 @@ Content-Type: application/json
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/reservas` | Crea una reserva |
-| GET | `/reservas` | Lista todas las reservas |
-| GET | `/reservas/:id` | Consulta una reserva |
-| PATCH | `/reservas/:id` | Actualiza parcialmente una reserva |
-| DELETE | `/reservas/:id` | Elimina una reserva |
+| POST | `/reservas` | Crea una reserva (público) |
+| GET | `/reservas` | Lista todas las reservas (solo admin) |
+| GET | `/reservas/mias` | Lista las reservas del usuario autenticado |
+| GET | `/reservas/:id` | Consulta una reserva (admin o su dueño) |
+| PATCH | `/reservas/:id` | Actualiza parcialmente una reserva (admin o su dueño) |
+| DELETE | `/reservas/:id` | Elimina una reserva (admin o su dueño) |
 
 El campo `usuarioId` es opcional, para permitir reservas de personas no registradas. El `estado` por defecto es `pendiente` y admite: `pendiente`, `confirmada`, `cancelada`.
 
@@ -368,30 +429,64 @@ Content-Type: application/json
 
 ## Pruebas
 
+### Pruebas unitarias (Jest, repositorios simulados)
+
 ```bash
 npm run build
 npm test -- --runInBand
 ```
 
-La suite actual contiene pruebas unitarias básicas para el controlador principal y el módulo de menú. Todavía no hay pruebas automatizadas específicas para autenticación, pedidos o reservas. Las pruebas manuales del CRUD y del flujo JWT se ejecutan con Thunder Client.
+Cubren las reglas de negocio de los servicios: `PedidosService` (total calculado en el servidor, estado forzado, pedido a nombre de otro, propiedad de recursos, reglas de estado), `UsuariosService` (contraseñas, correo duplicado, login, cuenta desactivada), `ReservasService`, `RolesGuard` y `AllExceptionsFilter`, además de las pruebas de la Etapa 2 para el menú.
+
+### Pruebas E2E (HTTP real con supertest y PostgreSQL)
+
+Las pruebas E2E insertan y borran datos, por lo que usan **una base de datos aparte**:
+
+1. Crear la base: `CREATE DATABASE tasty_uleam_test;`
+2. Copiar `.env.test.example` como `.env.test` y completar la contraseña de PostgreSQL. `DB_NAME` debe contener la palabra `test`; de lo contrario las pruebas se niegan a ejecutarse.
+3. Ejecutar:
+
+```bash
+npm run test:e2e
+```
+
+Las migraciones se aplican solas al iniciar la suite, y el administrador de prueba se siembra directamente en la base. Casos cubiertos: validación inválida (`400` con formato estándar), registro, login correcto e incorrecto, ruta protegida sin token y con token inválido (`401`), acceso por rol (`403` para clientes en menú, usuarios, reservas y pedidos ajenos), escalada de privilegios bloqueada al registrarse, y el CRUD de menú (admin) y pedidos (cliente) de punta a punta.
+
+### Crear el usuario administrador
+
+```bash
+# en .env: ADMIN_EMAIL=... y ADMIN_PASSWORD=...
+npm run migration:run
+npm run seed:admin
+```
+
+## Changelog
+
+### Etapa 3 — Autorización, calidad y documentación
+
+- **Observación resuelta de la Etapa 2:** `POST/PATCH/DELETE /menu` y `GET /usuarios` eran públicos; ahora exigen JWT y rol.
+- Nueva columna `usuarios.rol` (`admin` | `cliente`) con la migración `AddRolToUsuarios1795400000000`; el JWT incluye el rol.
+- `@Roles()`, `RolesGuard`, `@CurrentUser()` y regla de propiedad de recursos (`assertDuenioOAdmin`).
+- Endpoints nuevos: `GET /pedidos/mios` y `GET /reservas/mias`.
+- Filtro global de excepciones con formato único de error.
+- Swagger/OpenAPI en `/docs` con autenticación Bearer, DTOs, respuestas y ejemplos.
+- Pruebas unitarias de servicios, guard y filtro; pruebas E2E con supertest.
+- `app.setup.ts` centraliza la configuración que comparten `main.ts` y las pruebas E2E.
+- Los endpoints de la Etapa 2 conservan su ruta y sus DTOs; el cambio visible es que las operaciones sensibles ahora exigen autenticación y rol.
+
+### Limitaciones conocidas
+
+- `POST /reservas` es público y acepta un `usuarioId` opcional sin verificar que quien llama sea ese usuario.
+- No hay un endpoint para cambiar el rol de un usuario; el administrador se siembra con `npm run seed:admin`.
 
 ### Checklist de evidencia manual
 
-- [ ] `POST /menu` devuelve `201` y crea un registro.
-- [ ] `GET /menu` devuelve la colección.
-- [ ] `GET /menu/:id` devuelve el registro solicitado.
-- [ ] `PATCH /menu/:id` conserva los campos no enviados.
-- [ ] `DELETE /menu/:id` elimina el registro.
-- [ ] `GET /menu?search=hamburguesa&page=1&limit=5&sortBy=precio&order=DESC` devuelve `data` y `meta` de paginación.
-- [ ] Un query param inválido de `/menu` devuelve `400`.
-- [ ] Un JSON inválido devuelve `400`.
-- [ ] Un identificador inexistente devuelve `404`.
-- [ ] El registro permanece después de reiniciar la API.
+- [ ] `POST /menu` con token de cliente devuelve `403`; con token de admin devuelve `201`.
+- [ ] `GET /menu?search=hamburguesa&page=1&limit=5&sortBy=precio&order=DESC` devuelve `data` y `meta`.
 - [ ] `POST /pedidos` calcula el total y crea el registro con `201`.
-- [ ] `POST /usuarios/login` devuelve `access_token` con credenciales válidas.
-- [ ] `POST`, `PATCH` y `DELETE` de `/pedidos` devuelven `401` sin un token Bearer válido.
-- [ ] Las mismas rutas funcionan con `Authorization: Bearer <access_token>` válido.
-- [ ] `POST /reservas` crea el registro con `201` y `estado` en `pendiente`.
-- [ ] `npm run migration:show` marca la migración inicial como aplicada.
-- [ ] pgAdmin muestra las tablas `public.menu_items`, `public.usuarios`, `public.pedidos`, `public.reservas` y `public.pedido_items`.
-- [ ] pgAdmin muestra las claves foráneas y sus reglas `CASCADE`/`SET NULL`.
+- [ ] `POST /pedidos` sin token devuelve `401`.
+- [ ] Un cliente no puede ver el pedido de otro (`403`).
+- [ ] `GET /usuarios` con token de cliente devuelve `403`.
+- [ ] Un query param inválido de `/menu` devuelve `400` con el formato estándar.
+- [ ] `http://localhost:3000/docs` muestra el botón **Authorize** y los endpoints documentados.
+- [ ] `npm run migration:show` marca ambas migraciones como aplicadas.
