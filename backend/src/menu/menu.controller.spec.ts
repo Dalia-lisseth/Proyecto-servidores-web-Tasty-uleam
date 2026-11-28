@@ -1,5 +1,7 @@
-import { jest } from '@jest/globals';
+﻿import { jest } from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
 import { MenuController } from './menu.controller';
 import { MenuService } from './menu.service';
 
@@ -21,7 +23,13 @@ describe('MenuController', () => {
           },
         },
       ],
-    }).compile();
+    })
+      // Los guards se prueban por separado (roles.guard.spec.ts y las pruebas E2E)
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<MenuController>(MenuController);
   });
