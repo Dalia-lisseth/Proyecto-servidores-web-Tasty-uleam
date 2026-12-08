@@ -5,7 +5,7 @@ import * as bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { AppModule } from '../src/app.module';
-import { configureApp } from '../src/app.setup';
+import { configureApp, configureCors } from '../src/app.setup';
 import { Rol } from '../src/common/enums/rol.enum';
 import { MenuItem } from '../src/menu/entities/menu-item.entity';
 import { Usuario } from '../src/usuarios/entities/usuario.entity';
@@ -49,6 +49,7 @@ describe('Tasty Uleam API (e2e)', () => {
 
     app = moduleRef.createNestApplication();
     configureApp(app);
+    configureCors(app);
     await app.init();
 
     // Seguridad: estas pruebas insertan y borran datos, nunca contra la BD de desarrollo
@@ -83,6 +84,33 @@ describe('Tasty Uleam API (e2e)', () => {
       .delete({ email: In([emailAdmin, emailCliente, emailOtro]) });
     await dataSource.getRepository(MenuItem).delete({ nombre: `E2E ${sufijo}` });
     await app.close();
+  });
+
+  describe('preparación para la integración con el cliente web', () => {
+    const ORIGEN_PERMITIDO = 'http://localhost:5173';
+
+    it('GET /health responde 200 sin autenticación', async () => {
+      const res = await http().get('/health');
+
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('ok');
+    });
+
+    it('CORS: la solicitud previa (preflight) del origen configurado se acepta', async () => {
+      const res = await http()
+        .options('/menu')
+        .set('Origin', ORIGEN_PERMITIDO)
+        .set('Access-Control-Request-Method', 'GET');
+
+      expect(res.status).toBe(204);
+      expect(res.headers['access-control-allow-origin']).toBe(ORIGEN_PERMITIDO);
+    });
+
+    it('CORS: un origen no configurado no recibe el encabezado de autorización', async () => {
+      const res = await http().get('/menu').set('Origin', 'http://sitio-no-permitido.com');
+
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
   });
 
   describe('validación y formato de errores', () => {
