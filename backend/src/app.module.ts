@@ -33,6 +33,11 @@ import { ReservasModule } from './reservas/reservas.module';
         username: configService.get<string>('DB_USERNAME'),
         password: configService.get<string>('DB_PASSWORD'),
         database: configService.get<string>('DB_NAME'),
+        // DB_SSL=true para bases administradas en la nube (Render, Neon, etc.)
+        ssl:
+          configService.get<string>('DB_SSL') === 'true'
+            ? { rejectUnauthorized: false }
+            : false,
         autoLoadEntities: true, // Carga automáticamente las entidades registradas
         synchronize: false,
         migrations: [__dirname + '/database/migrations/*{.ts,.js}'],
