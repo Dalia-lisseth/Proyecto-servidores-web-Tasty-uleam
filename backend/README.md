@@ -258,11 +258,13 @@ create(...) {}
 | Reservas | `GET /reservas/mias` | ❌ | ✅ | ✅ |
 | Reservas | `GET`, `PATCH`, `DELETE /reservas/:id` | ❌ | Solo propias (las anónimas, solo admin) | ✅ |
 
-Respuestas: `401` sin token o con token inválido; `403` con token válido pero sin permiso o sobre un recurso ajeno.
+`POST /reservas` permite reservas anónimas sin `usuarioId`. Si se incluye `usuarioId`, debe enviarse un JWT y un cliente solo puede asociar su propia cuenta; el admin puede asociarla a cualquier usuario.
+
+Respuestas: `401` sin token o con token inválido en rutas protegidas; `403` con token válido pero sin permiso o sobre un recurso ajeno.
 
 ## Documentación Swagger (Etapa 3)
 
-Con la API en ejecución, la documentación OpenAPI está en **`http://localhost:3000/docs`** (título, versión 3.0.0, DTOs, parámetros de consulta, respuestas y ejemplos). Para probar rutas protegidas: ejecutar `POST /usuarios/login`, copiar el `access_token` y pulsarlo en **Authorize**.
+Con la API en ejecución, la documentación OpenAPI está en **`http://localhost:3000/docs`** (título, versión 4.0.0, DTOs, parámetros de consulta, respuestas y ejemplos). Para probar rutas protegidas: ejecutar `POST /usuarios/login`, copiar el `access_token` y pulsarlo en **Authorize**.
 
 ## Endpoints de menú
 
@@ -473,10 +475,10 @@ npm run seed:admin
 - Pruebas unitarias de servicios, guard y filtro; pruebas E2E con supertest.
 - `app.setup.ts` centraliza la configuración que comparten `main.ts` y las pruebas E2E.
 - Los endpoints de la Etapa 2 conservan su ruta y sus DTOs; el cambio visible es que las operaciones sensibles ahora exigen autenticación y rol.
+- La creación de reservas mantiene el modo anónimo; para asociarla a un usuario requiere JWT y aplica la regla de propiedad (salvo admin).
 
 ### Limitaciones conocidas
 
-- `POST /reservas` es público y acepta un `usuarioId` opcional sin verificar que quien llama sea ese usuario.
 - No hay un endpoint para cambiar el rol de un usuario; el administrador se siembra con `npm run seed:admin`.
 
 ### Checklist de evidencia manual
@@ -486,6 +488,7 @@ npm run seed:admin
 - [ ] `POST /pedidos` calcula el total y crea el registro con `201`.
 - [ ] `POST /pedidos` sin token devuelve `401`.
 - [ ] Un cliente no puede ver el pedido de otro (`403`).
+- [ ] Una reserva con `usuarioId` solo se asocia a la cuenta autenticada (o a cualquier cuenta si es admin).
 - [ ] `GET /usuarios` con token de cliente devuelve `403`.
 - [ ] Un query param inválido de `/menu` devuelve `400` con el formato estándar.
 - [ ] `http://localhost:3000/docs` muestra el botón **Authorize** y los endpoints documentados.

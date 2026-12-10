@@ -1,0 +1,15 @@
+EVIDENCIA DE PRUEBAS - ETAPA 3 - TASTY ULEAM
+Integrante: Karla Andrade
+Fecha: 10 de diciembre de 2026
+Directorio de ejecuci?n: backend/
+
+Comandos ejecutados y resultados:
+- npm run build: correcto (NestJS build finaliz? con c?digo 0).
+- npm run lint: correcto (oxlint src/ test/ finaliz? con c?digo 0).
+- npm test -- --runInBand: 9 suites aprobadas; 47 pruebas aprobadas.
+- npm run test:e2e: 1 suite aprobada; 30 pruebas aprobadas.
+- git diff --check: correcto, sin errores de whitespace.
+
+La cobertura a?adida incluye asociar una reserva a una cuenta sin autenticaci?n (401), intentar asociar una cuenta ajena como cliente (403) y asociar la propia cuenta (201). El flujo an?nimo existente sigue respondiendo 201.
+
+Nota: Jest avis? que la opci?n isolatedModules en la configuraci?n de ts-jest est? obsoleta. Las pruebas terminaron correctamente.

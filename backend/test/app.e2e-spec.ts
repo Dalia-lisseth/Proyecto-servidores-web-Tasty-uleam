@@ -414,6 +414,37 @@ describe('Tasty Uleam API (e2e)', () => {
   });
 
   describe('reservas', () => {
+    it('solo permite asociar reservas con una cuenta autenticada propia', async () => {
+      const datosReserva = {
+        nombre: 'Cliente E2E',
+        email: emailCliente,
+        fechaReserva: '2026-12-05',
+        sede: 'Manta',
+        usuarioId: idCliente,
+      };
+
+      const sinToken = await http().post('/reservas').send(datosReserva);
+      expect(sinToken.status).toBe(401);
+
+      const ajena = await http()
+        .post('/reservas')
+        .set('Authorization', `Bearer ${tokenCliente}`)
+        .send({ ...datosReserva, usuarioId: idOtro });
+      expect(ajena.status).toBe(403);
+
+      const propia = await http()
+        .post('/reservas')
+        .set('Authorization', `Bearer ${tokenCliente}`)
+        .send(datosReserva);
+      expect(propia.status).toBe(201);
+      expect(propia.body.usuarioId).toBe(idCliente);
+
+      const eliminada = await http()
+        .delete(`/reservas/${propia.body.id}`)
+        .set('Authorization', `Bearer ${tokenCliente}`);
+      expect(eliminada.status).toBe(200);
+    });
+
     it('cualquiera puede registrar una reserva anónima', async () => {
       const res = await http().post('/reservas').send({
         nombre: 'Visitante',

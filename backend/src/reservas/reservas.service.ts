@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -22,12 +23,27 @@ export class ReservasService {
     private readonly usuariosRepository: Repository<Usuario>,
   ) {}
 
-  async create(createReservaDto: CreateReservaDto): Promise<Reserva> {
+  async create(
+    createReservaDto: CreateReservaDto,
+    actor?: AuthUser,
+  ): Promise<Reserva> {
     const { usuarioId, estado, ...datosReserva } = createReservaDto;
 
     let usuario: Usuario | undefined;
 
     if (usuarioId !== undefined) {
+      if (!actor) {
+        throw new UnauthorizedException(
+          'Debes iniciar sesión para asociar la reserva a una cuenta',
+        );
+      }
+
+      assertDuenioOAdmin(
+        usuarioId,
+        actor,
+        'Solo puedes asociar la reserva a tu propia cuenta',
+      );
+
       const usuarioEncontrado = await this.usuariosRepository.findOneBy({
         id: usuarioId,
       });

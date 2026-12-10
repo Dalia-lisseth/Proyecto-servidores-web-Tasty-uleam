@@ -17,6 +17,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Rol } from '../common/enums/rol.enum';
@@ -33,9 +34,11 @@ export class ReservasController {
   constructor(private readonly reservasService: ReservasService) {}
 
   @Post()
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({
     summary: 'Registrar una reserva (público)',
-    description: 'Puede ser anónima (sin usuarioId) o asociada a un usuario registrado.',
+    description:
+      'Puede ser anónima (sin usuarioId). Para asociarla a una cuenta se requiere su JWT; solo el admin puede asociarla a otra cuenta.',
   })
   @ApiBody({
     type: CreateReservaDto,
@@ -52,9 +55,14 @@ export class ReservasController {
   })
   @ApiResponse({ status: 201, description: 'Reserva creada en estado pendiente' })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
+  @ApiResponse({ status: 401, description: 'Token ausente o inválido al asociar una cuenta' })
+  @ApiResponse({ status: 403, description: 'No puedes asociar la reserva a otra cuenta' })
   @ApiResponse({ status: 404, description: 'Usuario inexistente' })
-  create(@Body() createReservaDto: CreateReservaDto): Promise<Reserva> {
-    return this.reservasService.create(createReservaDto);
+  create(
+    @Body() createReservaDto: CreateReservaDto,
+    @CurrentUser() actor: AuthUser | undefined,
+  ): Promise<Reserva> {
+    return this.reservasService.create(createReservaDto, actor);
   }
 
   @Get()
