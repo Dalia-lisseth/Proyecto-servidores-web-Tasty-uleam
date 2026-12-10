@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { registrarUsuario } from '../services/authService';
+import { apiRequest, mensajeErrorApi } from '../services/apiClient';
 import '../styles/tasty.css';
 
 export default function Registro() {
@@ -15,6 +15,8 @@ export default function Registro() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -26,14 +28,23 @@ export default function Registro() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+    if (formData.password !== formData.confirmPassword) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
 
-    const resultado = await registrarUsuario(formData);
-
-    if (resultado.success) {
-      alert('¡Registro exitoso! Bienvenido a Tasty Uleam.');
-      navigate('/');
-    } else {
-      alert(resultado.error || 'Error al registrar. Por favor intenta de nuevo.');
+    setSubmitting(true);
+    try {
+      await apiRequest('/usuarios', {
+        method: 'POST',
+        body: formData,
+      });
+      navigate('/login?registered=1');
+    } catch (registrationError) {
+      setError(mensajeErrorApi(registrationError));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -45,6 +56,12 @@ export default function Registro() {
             <div className="logo">Tasty Uleam</div>
             <p className="muted">Crea tu cuenta — Únete a nuestra comunidad</p>
           </div>
+
+          {error && (
+            <p className="api-feedback api-feedback-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <form onSubmit={handleSubmit} className="login-form registro-form">
             <div className="form-row">
@@ -139,8 +156,12 @@ export default function Registro() {
               </div>
             </div>
 
-            <button type="submit" className="btn-primary login-submit">
-              Crear Cuenta
+            <button
+              type="submit"
+              className="btn-primary login-submit"
+              disabled={submitting}
+            >
+              {submitting ? 'Registrando…' : 'Crear Cuenta'}
             </button>
           </form>
 

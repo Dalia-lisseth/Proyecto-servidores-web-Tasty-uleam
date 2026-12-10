@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { verificarAdminLogueado, cerrarSesionAdmin } from '../services/authService';
+import { useSession } from '../context/useSession';
 import { obtenerMenuItems, guardarMenuItems, inicializarMenu } from '../services/menuService';
 import { obtenerPedidos, actualizarEstadoPedido } from '../services/pedidoService';
 import { obtenerReservas, actualizarEstadoReserva, eliminarReserva } from '../services/reservaService';
@@ -9,6 +9,7 @@ import '../styles/tasty.css';
 
 export default function AdminPanel() {
   const navigate = useNavigate();
+  const { role, signOut } = useSession();
   const [activeSection, setActiveSection] = useState<'menu' | 'pedidos' | 'reservas' | 'sedes'>('menu');
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
@@ -25,31 +26,34 @@ export default function AdminPanel() {
     fechaReserva: ''
   });
 
+  const cargarDatos = useCallback(() => {
+    setMenuItems(obtenerMenuItems());
+    setPedidos(obtenerPedidos());
+    setReservas(obtenerReservas());
+  }, []);
+
   useEffect(() => {
-    if (!verificarAdminLogueado()) {
+    if (role !== 'admin') {
       navigate('/login');
       return;
     }
 
     inicializarMenu();
-    cargarDatos();
+    const initialLoad = window.setTimeout(cargarDatos, 0);
 
     const interval = setInterval(() => {
       cargarDatos();
     }, 2000);
 
-    return () => clearInterval(interval);
-  }, []);
-
-  const cargarDatos = () => {
-    setMenuItems(obtenerMenuItems());
-    setPedidos(obtenerPedidos());
-    setReservas(obtenerReservas());
-  };
+    return () => {
+      window.clearTimeout(initialLoad);
+      clearInterval(interval);
+    };
+  }, [role, navigate, cargarDatos]);
 
   const handleCerrarSesion = () => {
     if (confirm('¿Estás seguro de que deseas cerrar sesión?')) {
-      cerrarSesionAdmin();
+      signOut();
       navigate('/login');
     }
   };

@@ -1,61 +1,118 @@
 # Tasty Uleam
 
-Plataforma universitaria de comidas para consultar menús por sede, registrar usuarios y preparar los flujos de pedidos y reservas.
+Aplicación universitaria de comidas con cliente React y API NestJS. El cliente consulta el catálogo desde PostgreSQL, autentica usuarios con JWT y permite a los administradores crear productos mediante la API.
 
-## Estructura
+## Arquitectura
 
 ```text
-.
-├── frontend/    # React, Vite y TypeScript
-└── backend/     # NestJS, TypeORM y PostgreSQL
+Navegador
+  └── React + Vite + TypeScript + React Router
+       ├── Contexto de sesión (JWT y rol)
+       └── Cliente Fetch centralizado
+             └── API NestJS (CORS, Swagger, validación y autorización)
+                   └── PostgreSQL (TypeORM y migraciones)
 ```
 
-## Inicio rápido
+En Docker Compose, Nginx sirve el cliente y reenvía `/api/*`, `/docs` y `/docs-json` a la API; el navegador solo necesita abrir el cliente.
 
-Requisitos: Node.js 18 o superior y PostgreSQL.
+## Inicio reproducible (Docker Compose)
 
-### Frontend
+Requisitos: Docker Desktop o Docker Engine con Docker Compose.
+
+1. Copia `.env.example` como `.env`.
+2. Cambia `DB_PASSWORD`, `JWT_SECRET` y `ADMIN_PASSWORD` por secretos propios; no publiques el `.env`.
+3. Desde la raíz del repositorio ejecuta:
 
 ```bash
-cd frontend
-npm ci
-npm run dev
+docker compose up --build
 ```
 
-La aplicación estará disponible normalmente en `http://localhost:5173`.
+Direcciones locales:
 
-### Backend
+| Componente | Dirección |
+| --- | --- |
+| Cliente web | http://localhost:8080 |
+| API NestJS | http://localhost:3000 |
+| Swagger desde el cliente | http://localhost:8080/docs |
+| Swagger directo de la API | http://localhost:3000/docs |
+| Salud de la API | http://localhost:3000/health |
+
+Compose espera a que PostgreSQL esté saludable, ejecuta las migraciones y crea/promueve al administrador de forma idempotente al iniciar la API. El volumen `pgdata` conserva la base al reiniciar. Para detener los servicios sin borrar los datos: `docker compose down`.
+
+El primer administrador usa `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env`. Los usuarios clientes se registran desde `/registro`.
+
+## Flujos integrados para demostrar
+
+1. Abre `http://localhost:8080/registro` y registra un cliente; el alta llega a `POST /usuarios`.
+2. Inicia sesión en `/login`; la API devuelve un JWT, y el Context API conserva el token y rol al recargar la página.
+3. Abre `/catalogo`; la colección y cada detalle consultan `GET /menu` y `GET /menu/:id`.
+4. Inicia sesión como administrador con las credenciales del `.env`; el formulario del catálogo crea productos mediante `POST /menu`. La API permite esa escritura solo al rol `admin`.
+5. Prueba errores: credenciales incorrectas muestran `401`; enviar datos inválidos muestra `400`; un cliente que intenta crear producto recibe `403`; un detalle inexistente muestra `404`.
+
+## Desarrollo local sin contenedores
+
+### API
 
 ```bash
 cd backend
 npm ci
-```
-
-Copia `.env.example` como `.env` y completa las credenciales locales de PostgreSQL. Después inicia la API:
-
-```bash
+# Configura backend/.env con las variables de backend/.env.example y PostgreSQL local.
 npm run start:dev
 ```
 
-La API estará disponible en `http://localhost:3000`.
-
-## Validación
+### Cliente
 
 ```bash
-# En frontend/
-npm run build
-
-# En backend/
-npm run build
-npm test -- --runInBand
+cd frontend
+npm ci
+# Copia frontend/.env.example a frontend/.env.local.
+npm run dev
 ```
 
-## Estado del proyecto
+El cliente de desarrollo queda en `http://localhost:5173` y usa `VITE_API_URL=http://localhost:3000`. CORS se configura en el backend con `CORS_ORIGINS`.
 
-- El recurso principal del backend es `MenuItem`.
-- El CRUD de menú está implementado con PostgreSQL y TypeORM.
-- El módulo de usuarios incluye registro, login y CRUD.
-- Pedidos y reservas están preparados como módulos para las siguientes etapas.
-- Las credenciales reales se mantienen en `.env`, que no se publica.
+## Validación y CI
 
-Consulta la documentación específica del backend en [backend/README.md](backend/README.md).
+Desde `backend/`:
+
+```bash
+npm run build
+npm run lint
+npm test -- --runInBand
+npm run test:e2e
+```
+
+Desde `frontend/`:
+
+```bash
+npm ci
+npm run build
+npm run lint
+```
+
+GitHub Actions ejecuta la compilación del cliente y, para el backend, compilación, lint, Jest unitario, E2E con PostgreSQL y construcción de imágenes Docker. El estado se consulta en la pestaña **Actions** del repositorio.
+
+## Variables de entorno
+
+Las variables del despliegue local están descritas en `.env.example`; las del backend también en `backend/.env.example`. `VITE_API_URL` es una variable de compilación pública del cliente, no debe contener secretos. En Docker Compose se configura como `/api` para usar el proxy Nginx. En desarrollo separado, usa `http://localhost:3000`.
+
+Para un servicio publicado: establece `PUBLIC_API_URL` con la URL pública de la API, `CORS_ORIGINS` con los orígenes exactos del cliente y compila el cliente con `VITE_API_URL` igual a la URL pública de la API. Activa `DB_SSL=true` cuando el proveedor PostgreSQL requiera SSL. No se incluyen credenciales en el repositorio.
+
+## Despliegue
+
+La solución puede demostrarse localmente con el procedimiento único de Compose anterior. Para desplegarla en Render u otro proveedor, crea PostgreSQL y el servicio Docker de `backend/`; configura las variables listadas, las URLs y CORS, y luego publica el cliente como sitio estático con raíz `frontend/`, comando de compilación `npm ci && npm run build`, directorio publicado `dist` y `VITE_API_URL` apuntando a la API.
+
+**URL pública de producción:** pendiente de registrar por el grupo tras crear los servicios y configurar sus dominios. No se presenta una URL de producción inexistente como si estuviera desplegada.
+
+## Responsabilidades del grupo
+
+Completar con los nombres y apellidos reales antes de la entrega; no inferir ni inventar integrantes.
+
+| Integrante | Responsabilidad / evidencia |
+| --- | --- |
+| Karla Andrade | Integración del cliente React: contexto de sesión y rol, cliente HTTP, catálogo/detalle y creación de productos contra la API. |
+| Integrante 2 | Pendiente de completar por el grupo. |
+| Integrante 3 | Pendiente de completar por el grupo. |
+| Integrante 4 | Pendiente de completar por el grupo. |
+
+Consulta [backend/README.md](backend/README.md) para contrato de la API, autenticación, roles, Swagger y pruebas.

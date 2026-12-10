@@ -1,61 +1,40 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { iniciarSesion, loginAdmin } from '../services/authService';
+import { useState } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useSession } from '../context/useSession';
+import { mensajeErrorApi } from '../services/apiClient';
 import '../styles/tasty.css';
 
 export default function Login() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  const [searchParams] = useSearchParams();
+  const { signIn } = useSession();
+  const [email, setEmail] = useState(
+    () => localStorage.getItem('rememberEmail') ?? '',
+  );
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(
+    () => localStorage.getItem('rememberEmail') !== null,
+  );
   const [showPassword, setShowPassword] = useState(false);
-
-  useEffect(() => {
-    const rememberEmail = localStorage.getItem('rememberEmail');
-    if (rememberEmail) {
-      setEmail(rememberEmail);
-      setRemember(true);
-    }
-  }, []);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!email || !password) {
-      alert('Por favor completa tus credenciales.');
-      return;
-    }
-
-    // Normalizar valores
-    const emailNormalizado = email.trim();
-    const passwordNormalizado = password.trim();
-
-    // Primero intentar como administrador
-    const esAdmin = loginAdmin(emailNormalizado, passwordNormalizado);
-    
-    if (esAdmin) {
-      console.log('Login exitoso como administrador');
-      // Pequeño delay para asegurar que sessionStorage se guarde
-      setTimeout(() => {
-        navigate('/admin/panel');
-      }, 100);
-      return;
-    }
-
-    // Si no es admin, intentar como usuario normal
-    console.log('Intentando login como usuario normal...');
-    const resultado = await iniciarSesion(emailNormalizado, passwordNormalizado);
-
-    if (resultado.success) {
+    setError('');
+    setSubmitting(true);
+    try {
+      await signIn(email.trim().toLowerCase(), password);
       if (remember) {
-        localStorage.setItem('rememberEmail', emailNormalizado);
+        localStorage.setItem('rememberEmail', email.trim().toLowerCase());
       } else {
         localStorage.removeItem('rememberEmail');
       }
-
-      navigate('/');
-    } else {
-      alert(resultado.error || 'Credenciales incorrectas. Por favor verifica tu correo y contraseña.');
+      navigate('/catalogo');
+    } catch (loginError) {
+      setError(mensajeErrorApi(loginError));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -67,6 +46,17 @@ export default function Login() {
             <div className="logo">Tasty Uleam</div>
             <p className="muted">Bienvenido — ingresa para continuar</p>
           </div>
+
+          {searchParams.get('registered') === '1' && (
+            <p className="api-feedback api-feedback-success" role="status">
+              Registro completado. Inicia sesión con tu cuenta.
+            </p>
+          )}
+          {error && (
+            <p className="api-feedback api-feedback-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <form onSubmit={handleSubmit} className="login-form">
             <div className="form-group">
@@ -109,8 +99,12 @@ export default function Login() {
               </label>
             </div>
 
-            <button type="submit" className="btn-primary login-submit">
-              Iniciar sesión
+            <button
+              type="submit"
+              className="btn-primary login-submit"
+              disabled={submitting}
+            >
+              {submitting ? 'Conectando…' : 'Iniciar sesión'}
             </button>
           </form>
 

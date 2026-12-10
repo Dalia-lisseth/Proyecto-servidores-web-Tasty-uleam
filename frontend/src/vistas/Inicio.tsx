@@ -22,7 +22,7 @@ export default function Inicio() {
               <h1>Sabores que <em>inspiran</em></h1>
               <p>Descubre, elige y disfruta de tus platos favoritos en nuestras sedes universitarias.</p>
               <div className="hero-actions">
-                <button className="btn-primary" onClick={() => navigate('/sede/tasty-central')}>Explorar menú <span>→</span></button>
+                <button className="btn-primary" onClick={() => navigate('/catalogo')}>Explorar menú de la API <span>→</span></button>
                 <button className="btn-outline" onClick={() => document.getElementById('sedes')?.scrollIntoView({ behavior: 'smooth' })}>Ver sedes <span>⌄</span></button>
               </div>
               <div className="hero-stats">
@@ -57,7 +57,7 @@ export default function Inicio() {
           </section>
 
           <section className="menu-preview">
-            <div className="menu-intro"><span className="section-kicker">PARA CADA ANTOJO</span><h2 className="section-title">Explora nuestro menú</h2><p>Desde un buen café hasta platos completos, tenemos algo para cada momento.</p><button className="btn-primary" onClick={() => navigate('/sede/tasty-central')}>Ver menú completo →</button></div>
+            <div className="menu-intro"><span className="section-kicker">PARA CADA ANTOJO</span><h2 className="section-title">Explora nuestro menú</h2><p>Consulta los productos publicados por la API Tasty Uleam.</p><button className="btn-primary" onClick={() => navigate('/catalogo')}>Ver catálogo conectado →</button></div>
             <div className="menu-tiles"><button onClick={() => navigate('/sede/tasty-central')}><img src={tastyCentralImg} alt="Café" /><span>☕ Café</span></button><button onClick={() => navigate('/sede/tasty-express')}><img src={tastyExpressImg} alt="Comidas" /><span>▣ Comidas</span></button><button onClick={() => navigate('/sede/tasty-comedor')}><img src={postresImg} alt="Postres" /><span>♨ Postres</span></button><button onClick={() => navigate('/sede/tasty-central')}><img src={bebidasImg} alt="Bebidas" /><span>♧ Bebidas</span></button></div>
           </section>
         </div>

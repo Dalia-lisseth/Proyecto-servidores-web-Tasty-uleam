@@ -31,6 +31,9 @@ body{
 .navbar a{color:var(--card);text-decoration:none;font-weight:400;font-size:12px;opacity:.84;white-space:nowrap}
 .navbar a:hover{opacity:1;color:var(--primary)}
 .navbar a.active{border-bottom:3px solid var(--primary);padding-bottom:10px}
+.header-session{display:flex;align-items:center;gap:10px;color:#fff;font-size:12px}
+.header-logout{padding:7px 10px;border:1px solid #555;border-radius:16px;background:transparent;color:#fff;cursor:pointer}
+.header-logout:hover{border-color:var(--primary);color:var(--primary)}
 
 /* Hero */
 .hero-banner{padding:0;background:#0b0c0d}

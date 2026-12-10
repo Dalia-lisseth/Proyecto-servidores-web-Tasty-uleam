@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Header from '../componets/Header';
 import { obtenerMenuPorSede, inicializarMenu } from '../services/menuService';
 import { crearPedido } from '../services/pedidoService';
 import { crearReserva } from '../services/reservaService';
 import type { ReservaDatos } from '../services/reservaService';
-import { obtenerUsuarioActual } from '../services/authService';
+import { useSession } from '../context/useSession';
 import type { MenuItem, CarritoItem } from '../types';
 import tastyCentralImg from '../assets/Tastycentral.jpg';
 import tastyExpressImg from '../assets/tastyexpress.jpg';
@@ -63,6 +63,7 @@ const SEDE_CONFIG: Record<string, { nombre: string; imagen: string; descripcion:
 export default function Sede() {
   const { sedeId } = useParams<{ sedeId: string }>();
   const navigate = useNavigate();
+  const { user } = useSession();
   const [section, setSection] = useState<'menu' | 'reserva' | 'pedido'>('menu');
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [carrito, setCarrito] = useState<CarritoItem[]>([]);
@@ -78,24 +79,7 @@ export default function Sede() {
 
   const sedeConfig = sedeId ? SEDE_CONFIG[sedeId] : null;
 
-  useEffect(() => {
-    if (!sedeId || !sedeConfig) {
-      navigate('/');
-      return;
-    }
-
-    inicializarMenu();
-    cargarMenu();
-
-    // Verificar cambios en localStorage
-    const interval = setInterval(() => {
-      cargarMenu();
-    }, 2000);
-
-    return () => clearInterval(interval);
-  }, [sedeId]);
-
-  const cargarMenu = () => {
+  const cargarMenu = useCallback(() => {
     if (!sedeConfig) return;
 
     const menuAdmin = obtenerMenuPorSede(sedeConfig.nombre);
@@ -104,7 +88,27 @@ export default function Sede() {
     } else {
       setMenuItems(sedeConfig.menuDefault);
     }
-  };
+  }, [sedeConfig]);
+
+  useEffect(() => {
+    if (!sedeId || !sedeConfig) {
+      navigate('/');
+      return;
+    }
+
+    inicializarMenu();
+    const initialLoad = window.setTimeout(cargarMenu, 0);
+
+    // Verificar cambios en localStorage
+    const interval = setInterval(() => {
+      cargarMenu();
+    }, 2000);
+
+    return () => {
+      window.clearTimeout(initialLoad);
+      clearInterval(interval);
+    };
+  }, [sedeId, sedeConfig, navigate, cargarMenu]);
 
   const agregarAlCarrito = (itemId: number) => {
     const item = menuItems.find(i => i.id === itemId);
@@ -152,7 +156,6 @@ export default function Sede() {
     const confirmacion = confirm(`¿Confirmar pedido por $${total.toFixed(2)}?`);
 
     if (confirmacion) {
-      const usuario = obtenerUsuarioActual();
       const items = carrito.map(item => ({
         id: item.id,
         nombre: item.nombre,
@@ -160,7 +163,7 @@ export default function Sede() {
         cantidad: item.cantidad
       }));
 
-      crearPedido(items, sedeConfig.nombre, usuario?.nombre || 'Usuario');
+      crearPedido(items, sedeConfig.nombre, user?.nombre || 'Usuario');
       alert('¡Pedido confirmado! Te contactaremos pronto para coordinar la entrega.');
       setCarrito([]);
     }
