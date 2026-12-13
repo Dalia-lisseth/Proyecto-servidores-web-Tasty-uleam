@@ -175,7 +175,7 @@ npm run migration:revert
 npm run migration:generate -- src/database/migrations/NombreDelCambio
 ```
 
-Las migraciones nuevas deben revisarse antes de ejecutarse y mantenerse dentro de `src/database/migrations`. En producción se recomienda ejecutar `migration:run` como paso separado del despliegue.
+Las migraciones nuevas deben revisarse antes de ejecutarse y mantenerse dentro de `src/database/migrations`. En desarrollo local, ejecútalas con `npm run migration:run` antes de iniciar la API. En el despliegue Docker, `docker-entrypoint.sh` ejecuta `init-db.js` antes de iniciar la API: aplica las migraciones pendientes y, si `ADMIN_PASSWORD` está definida, crea o promueve al administrador de forma idempotente. No es necesario ejecutar `migration:run` como un paso separado en Render cuando se usa esta imagen.
 
 ## Ejecución
 
@@ -262,9 +262,9 @@ create(...) {}
 
 Respuestas: `401` sin token o con token inválido en rutas protegidas; `403` con token válido pero sin permiso o sobre un recurso ajeno.
 
-## Documentación Swagger (Etapa 3)
+## Documentación Swagger
 
-Con la API en ejecución, la documentación OpenAPI está en **`http://localhost:3000/docs`** (título, versión 4.0.0, DTOs, parámetros de consulta, respuestas y ejemplos). Para probar rutas protegidas: ejecutar `POST /usuarios/login`, copiar el `access_token` y pulsarlo en **Authorize**.
+La documentación OpenAPI local está en **`http://localhost:3000/docs`** y la de producción en **https://tasty-uleam-api.onrender.com/docs**. Para probar rutas protegidas, ejecuta `POST /usuarios/login`, copia el `access_token` de la respuesta y úsalo en **Authorize** como token Bearer.
 
 ## Endpoints de menú
 
