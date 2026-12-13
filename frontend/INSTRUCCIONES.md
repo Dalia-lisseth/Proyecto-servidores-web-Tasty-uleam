@@ -1,56 +1,42 @@
-# Instrucciones para ejecutar el proyecto
+# Instrucciones del cliente web
 
-## 1. Instalar dependencias
+El frontend React se integra con la API NestJS para autenticación, catálogo y operaciones de usuario. Ya no utiliza el almacenamiento local como fuente de datos principal.
 
-Desde la carpeta `Tasty_uleam-_despliegue` ejecuta:
+## Producción
 
-```bash
-npm install
-```
+- Aplicación: https://tasty-uleam-web.onrender.com
+- API configurada: https://tasty-uleam-api.onrender.com
+- Documentación de la API: https://tasty-uleam-api.onrender.com/docs
 
-## 2. Iniciar el servidor de desarrollo
+## Desarrollo local
 
-```bash
-npm run dev
-```
+1. Desde esta carpeta, instala las dependencias:
 
-Vite mostrará la URL local disponible. Ábrela en el navegador.
+   ```bash
+   npm ci
+   ```
 
-## 3. Probar la aplicación
+2. Copia `.env.example` como `.env.local` y configura `VITE_API_URL`:
 
-### Inicio
+   ```env
+   VITE_API_URL=http://localhost:3000
+   ```
 
-`http://localhost:5173/`
+3. Inicia el servidor de desarrollo:
 
-Muestra las tres sedes y el menú destacado.
+   ```bash
+   npm run dev
+   ```
 
-### Registro e inicio de sesión
+   Abre la URL que muestra Vite, normalmente `http://localhost:5173`.
 
-`http://localhost:5173/registro` y `http://localhost:5173/login`
+Para desarrollo local, inicia también el backend y PostgreSQL siguiendo las instrucciones de [`../backend/README.md`](../backend/README.md).
 
-Durante esta etapa, los datos se guardan localmente en el navegador.
-
-### Sede y menú
-
-`http://localhost:5173/sede/tasty-central`
-
-Permite consultar el menú, crear pedidos y reservar.
-
-### Panel de administración
-
-`http://localhost:5173/admin/login`
-
-El acceso administrativo actual es local y temporal. Las credenciales de desarrollo están definidas en `src/services/authService.ts`.
-
-## 4. Comandos útiles
+## Validación
 
 ```bash
-npm run dev       # Servidor de desarrollo
-npm run build     # Compilación de producción
-npm run preview   # Previsualización del build
-npm run lint      # Revisión estática
+npm run build
+npm run lint
 ```
 
-## Siguiente etapa
-
-El frontend no requiere credenciales externas. La integración con PostgreSQL se realizará mediante el futuro backend NestJS, manteniendo los servicios actuales hasta completar la migración de cada caso de uso.
+Los flujos de inicio de sesión, catálogo, pedidos y reservas están disponibles en producción. Las capturas de evidencia de esos flujos quedan pendientes de adjuntar a la entrega.

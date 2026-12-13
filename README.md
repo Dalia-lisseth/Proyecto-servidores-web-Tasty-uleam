@@ -100,19 +100,28 @@ Para un servicio publicado: establece `PUBLIC_API_URL` con la URL pública de la
 
 ## Despliegue
 
-La solución puede demostrarse localmente con el procedimiento único de Compose anterior. Para desplegarla en Render u otro proveedor, crea PostgreSQL y el servicio Docker de `backend/`; configura las variables listadas, las URLs y CORS, y luego publica el cliente como sitio estático con raíz `frontend/`, comando de compilación `npm ci && npm run build`, directorio publicado `dist` y `VITE_API_URL` apuntando a la API.
+La aplicación está desplegada en Render. El cliente y la API se publican como servicios separados:
 
-**URL pública de producción:** pendiente de registrar por el grupo tras crear los servicios y configurar sus dominios. No se presenta una URL de producción inexistente como si estuviera desplegada.
+| Componente | URL |
+| --- | --- |
+| Cliente web | https://tasty-uleam-web.onrender.com |
+| API NestJS | https://tasty-uleam-api.onrender.com |
+| Swagger | https://tasty-uleam-api.onrender.com/docs |
+| Salud de la API | https://tasty-uleam-api.onrender.com/health |
+
+El cliente se publica como Static Site desde `frontend/`, con `npm ci && npm run build`, directorio publicado `dist` y `VITE_API_URL` configurada con la URL de la API. Para que las rutas de React Router funcionen al abrirlas o recargarlas directamente, configura en **Redirects / Rewrites** la regla `/*` → `/index.html` con acción **Rewrite**.
+
+La API se publica como servicio Docker desde `backend/`; Render asigna el puerto. Antes de iniciar la API, `docker-entrypoint.sh` ejecuta `init-db.js`, que aplica las migraciones pendientes y crea o promueve el administrador si está definida `ADMIN_PASSWORD`. PostgreSQL, CORS y las demás variables se configuran en Render sin guardar credenciales en el repositorio. Usa `DB_SSL=true` si la conexión a PostgreSQL del proveedor lo requiere.
+
+Para probar endpoints protegidos en Swagger de producción, ejecuta `POST /usuarios/login`, copia `access_token` de la respuesta y úsalo en **Authorize** como token Bearer.
+
+El equipo confirma que funcionan el registro e inicio de sesión, catálogo y detalle, pedidos, reservas, creación de productos como administrador y las respuestas de error `400`, `401`, `403` y `404`. Queda adjuntar las capturas de esos flujos como evidencia de la entrega. En el plan gratuito de Render, los servicios pueden suspenderse por inactividad y tardar en responder al primer acceso.
 
 ## Responsabilidades del grupo
-
-Completar con los nombres y apellidos reales antes de la entrega; no inferir ni inventar integrantes.
 
 | Integrante | Responsabilidad / evidencia |
 | --- | --- |
 | Karla Andrade | Integración del cliente React: contexto de sesión y rol, cliente HTTP, catálogo/detalle y creación de productos contra la API. |
-| Integrante 2 | Pendiente de completar por el grupo. |
-| Integrante 3 | Pendiente de completar por el grupo. |
-| Integrante 4 | Pendiente de completar por el grupo. |
+| Dayana Anchundia | Despliegue en Render (PostgreSQL, API Docker y cliente estático), configuración de variables/CORS, pruebas de flujos integrados y errores, actualización de README/CI y documentación final. |
 
 Consulta [backend/README.md](backend/README.md) para contrato de la API, autenticación, roles, Swagger y pruebas.
