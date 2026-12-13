@@ -115,7 +115,7 @@ La API se publica como servicio Docker desde `backend/`; Render asigna el puerto
 
 Para probar endpoints protegidos en Swagger de producción, ejecuta `POST /usuarios/login`, copia `access_token` de la respuesta y úsalo en **Authorize** como token Bearer.
 
-El equipo confirma que funcionan el registro e inicio de sesión, catálogo y detalle, pedidos, reservas, creación de productos como administrador y las respuestas de error `400`, `401`, `403` y `404`. Queda adjuntar las capturas de esos flujos como evidencia de la entrega. En el plan gratuito de Render, los servicios pueden suspenderse por inactividad y tardar en responder al primer acceso.
+Las capturas disponibles de despliegue, salud de la API, Swagger, catálogo, creación de productos, errores `400`, `401`, `403` y `404`, CI y el PR están en [`backend/evidencias/etapa4/`](backend/evidencias/etapa4/). El índice indica qué acredita cada imagen. Aún no se incluyen capturas específicas de registro o inicio de sesión exitosos, pedidos ni reservas; adjúntalas si esos flujos requieren evidencia visual individual. En el plan gratuito de Render, los servicios pueden suspenderse por inactividad y tardar en responder al primer acceso.
 
 ## Responsabilidades del grupo
 

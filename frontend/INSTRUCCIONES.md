@@ -39,4 +39,4 @@ npm run build
 npm run lint
 ```
 
-Los flujos de inicio de sesión, catálogo, pedidos y reservas están disponibles en producción. Las capturas de evidencia de esos flujos quedan pendientes de adjuntar a la entrega.
+Las capturas disponibles de producción y catálogo están en [`../backend/evidencias/etapa4/README.md`](../backend/evidencias/etapa4/README.md). Ese conjunto no incluye capturas específicas de registro o inicio de sesión exitosos, pedidos ni reservas; adjúntalas si esos flujos requieren evidencia visual individual.

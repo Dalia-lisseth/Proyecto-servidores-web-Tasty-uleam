@@ -483,6 +483,8 @@ npm run seed:admin
 
 ### Checklist de evidencia manual
 
+Las capturas de despliegue y pruebas integradas disponibles para la Etapa 4 están en [`evidencias/etapa4/`](evidencias/etapa4/). El índice de esa carpeta detalla su alcance; no sustituye las comprobaciones manuales pendientes de esta lista.
+
 - [ ] `POST /menu` con token de cliente devuelve `403`; con token de admin devuelve `201`.
 - [ ] `GET /menu?search=hamburguesa&page=1&limit=5&sortBy=precio&order=DESC` devuelve `data` y `meta`.
 - [ ] `POST /pedidos` calcula el total y crea el registro con `201`.
