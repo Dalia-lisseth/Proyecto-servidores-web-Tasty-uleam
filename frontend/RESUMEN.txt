@@ -7,7 +7,8 @@ Estado actual
 - Integrado con la API NestJS para autenticación y catálogo.
 - Flujos de inicio de sesión, catálogo, pedidos y reservas verificados en producción.
 - Cliente y API desplegados en Render.
-- Pendiente adjuntar capturas de evidencia de los flujos.
+- Capturas disponibles de despliegue, catálogo y errores: backend/evidencias/etapa4/README.md.
+- Aún no hay capturas específicas de registro o inicio de sesión exitosos, pedidos ni reservas.
 
 Producción
 ----------
