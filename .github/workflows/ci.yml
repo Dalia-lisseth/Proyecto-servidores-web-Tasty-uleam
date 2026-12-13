@@ -64,6 +64,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - name: Instalar dependencias
         run: npm ci
+      - name: Revisar calidad (lint)
+        run: npm run lint
       - name: Compilar
         run: npm run build
       - name: Pruebas unitarias
